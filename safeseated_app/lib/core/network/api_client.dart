@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import 'api_config.dart';
 import 'api_exception.dart';
+import 'document_upload_diagnostics.dart';
 import 'token_storage.dart';
 
 class ApiClient {
@@ -65,45 +66,135 @@ class ApiClient {
     required String fileField,
     required String fileName,
     required List<int> fileBytes,
+    bool clearTokenOnUnauthorized = true,
   }) async {
-    final token = await _tokenStorage.readToken();
+    final documentType = fields['documentType'] ?? 'unknown';
+    DocumentUploadDiagnostics.log(
+      event: 'upload_function_called',
+      documentType: documentType,
+      result: 'started',
+      byteCount: fileBytes.length,
+    );
+
+    late final String? token;
+    try {
+      token = await _tokenStorage.readToken();
+    } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'session_read_failed',
+        documentType: documentType,
+        result: 'failure',
+        exceptionType: error.runtimeType.toString(),
+      );
+      rethrow;
+    }
     if (token == null || token.isEmpty) {
+      DocumentUploadDiagnostics.log(
+        event: 'request_not_sent',
+        documentType: documentType,
+        result: 'failure',
+        reason: 'no_session',
+      );
       throw const ApiException(
         statusCode: 401,
         message: 'Your session has expired. Please log in again.',
       );
     }
 
-    final request =
-        http.MultipartRequest(
-            'POST',
-            Uri.parse('$_baseUrl/${path.replaceFirst(RegExp(r'^/+'), '')}'),
-          )
-          ..headers['Authorization'] = 'Bearer $token'
-          ..headers['Accept'] = 'application/json'
-          ..fields.addAll(fields)
-          ..files.add(
-            http.MultipartFile.fromBytes(
-              fileField,
-              fileBytes,
-              filename: fileName,
-            ),
-          );
+    late final http.MultipartRequest request;
+    try {
+      request =
+          http.MultipartRequest(
+              'POST',
+              Uri.parse('$_baseUrl/${path.replaceFirst(RegExp(r'^/+'), '')}'),
+            )
+            ..headers['Authorization'] = 'Bearer $token'
+            ..headers['Accept'] = 'application/json'
+            ..fields.addAll(fields)
+            ..files.add(
+              http.MultipartFile.fromBytes(
+                fileField,
+                fileBytes,
+                filename: fileName,
+              ),
+            );
+    } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'request_build_failed',
+        documentType: documentType,
+        result: 'failure',
+        exceptionType: error.runtimeType.toString(),
+      );
+      rethrow;
+    }
 
     late final http.StreamedResponse streamed;
     try {
       streamed = await _httpClient.send(request);
     } on http.ClientException catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'transport_failed',
+        documentType: documentType,
+        result: 'failure',
+        exceptionType: error.runtimeType.toString(),
+      );
       throw _connectionError(error);
+    } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'transport_failed',
+        documentType: documentType,
+        result: 'failure',
+        exceptionType: error.runtimeType.toString(),
+      );
+      rethrow;
     }
-    final response = await http.Response.fromStream(streamed);
-    final decoded = _decodeResponse(response);
+    late final http.Response response;
+    try {
+      response = await http.Response.fromStream(streamed);
+    } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'response_read_failed',
+        documentType: documentType,
+        result: 'failure',
+        exceptionType: error.runtimeType.toString(),
+      );
+      rethrow;
+    }
+
+    late final Map<String, dynamic> decoded;
+    try {
+      decoded = _decodeResponse(response);
+    } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'response_parse_failed',
+        documentType: documentType,
+        statusCode: response.statusCode,
+        result: 'failure',
+        responseBody: response.body,
+        exceptionType: error.runtimeType.toString(),
+      );
+      rethrow;
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      if (response.statusCode == 401) {
+      DocumentUploadDiagnostics.log(
+        event: 'http_response',
+        documentType: documentType,
+        statusCode: response.statusCode,
+        result: 'failure',
+        responseBody: response.body,
+      );
+      if (response.statusCode == 401 && clearTokenOnUnauthorized) {
         await _tokenStorage.clearToken();
       }
       throw _errorFromResponse(response.statusCode, decoded);
     }
+    DocumentUploadDiagnostics.log(
+      event: 'http_response',
+      documentType: documentType,
+      statusCode: response.statusCode,
+      result: 'success',
+      responseBody: response.body,
+    );
     return decoded;
   }
 
@@ -238,7 +329,6 @@ class ApiClient {
               .map((item) => item.toString())
               .toList();
         }
-
       }
     }
 

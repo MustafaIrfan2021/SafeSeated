@@ -1,0 +1,26 @@
+@baseUrl = http://localhost:5157
+@adminToken = replace-with-an-admin-token
+
+### Read live dashboard metrics as Admin
+GET {{baseUrl}}/api/admin/dashboard
+Authorization: Bearer {{adminToken}}
+
+### Read unresolved complaints as Admin
+GET {{baseUrl}}/api/admin/complaints
+Authorization: Bearer {{adminToken}}
+
+### Read paginated rides as Admin
+GET {{baseUrl}}/api/admin/rides?page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Search and filter rides as Admin
+GET {{baseUrl}}/api/admin/rides?page=1&pageSize=20&search=Campus&status=Active
+Authorization: Bearer {{adminToken}}
+
+### Read paginated bookings as Admin
+GET {{baseUrl}}/api/admin/bookings?page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Search and filter bookings as Admin
+GET {{baseUrl}}/api/admin/bookings?page=1&pageSize=20&search=Campus&status=Pending
+Authorization: Bearer {{adminToken}}

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_colors.dart';
+import '../../../../core/network/api_exception.dart';
+import '../../../../core/network/document_upload_diagnostics.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../data/document_service.dart';
@@ -38,24 +40,71 @@ class _VerificationStatusScreenState
   }
 
   Future<void> _upload(_RequiredDocument requirement) async {
-    final file = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+    DocumentUploadDiagnostics.log(
+      event: 'file_picker_started',
+      documentType: requirement.apiValue,
     );
-    if (!mounted || file == null) {
+    PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+      );
+    } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: 'file_selection_failed',
+        documentType: requirement.apiValue,
+        result: 'failure',
+        exceptionType: error.runtimeType.toString(),
+      );
+      rethrow;
+    }
+    if (file == null) {
+      DocumentUploadDiagnostics.log(
+        event: 'file_selection',
+        documentType: requirement.apiValue,
+        result: 'cancelled',
+      );
       return;
     }
+    DocumentUploadDiagnostics.log(
+      event: 'file_selection',
+      documentType: requirement.apiValue,
+      result: 'selected',
+    );
+    if (!mounted) return;
 
     setState(() => _uploading = true);
+    var uploadStage = 'file_read';
     try {
       final bytes = await file.readAsBytes();
+      DocumentUploadDiagnostics.log(
+        event: 'file_read',
+        documentType: requirement.apiValue,
+        result: 'success',
+        byteCount: bytes.length,
+      );
+      final isDriver = ref.read(authStateProvider).value?.isDriver ?? false;
+      uploadStage = 'service_upload';
+      DocumentUploadDiagnostics.log(
+        event: 'service_upload_started',
+        documentType: requirement.apiValue,
+        result: 'started',
+        byteCount: bytes.length,
+      );
       await ref
           .read(documentServiceProvider)
           .upload(
             documentType: requirement.apiValue,
             fileName: file.name,
             bytes: bytes,
+            preserveSessionOnUnauthorized: isDriver,
           );
+      DocumentUploadDiagnostics.log(
+        event: 'service_upload_completed',
+        documentType: requirement.apiValue,
+        result: 'success',
+      );
       ref.invalidate(myDocumentsProvider);
       await ref.read(authStateProvider.notifier).refreshProfile();
       if (mounted) {
@@ -67,6 +116,13 @@ class _VerificationStatusScreenState
         );
       }
     } catch (error) {
+      DocumentUploadDiagnostics.log(
+        event: '${uploadStage}_failed',
+        documentType: requirement.apiValue,
+        result: 'failure',
+        statusCode: error is ApiException ? error.statusCode : null,
+        exceptionType: error.runtimeType.toString(),
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

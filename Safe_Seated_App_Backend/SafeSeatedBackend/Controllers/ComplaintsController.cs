@@ -65,6 +65,39 @@ public sealed class ComplaintsController : ControllerBase
         return Ok(complaints.Select(ToComplaintResponse));
     }
 
+    /// <summary>Returns unresolved complaints with reporter and ride details for Admin review.</summary>
+    [HttpGet("/api/admin/complaints")]
+    [Authorize(Roles = "Admin")]
+    [ProducesResponseType(typeof(IReadOnlyList<AdminComplaintResponse>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetForAdmin(CancellationToken cancellationToken)
+    {
+        var complaints = await _db.Complaints
+            .AsNoTracking()
+            .Where(complaint => complaint.Status == ComplaintStatus.Open
+                || complaint.Status == ComplaintStatus.InReview)
+            .Include(complaint => complaint.Passenger)
+            .Include(complaint => complaint.Ride)
+            .OrderByDescending(complaint => complaint.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        return Ok(complaints.Select(complaint => new AdminComplaintResponse(
+            complaint.Id,
+            complaint.Description,
+            complaint.Status.ToString(),
+            new DateTimeOffset(DateTime.SpecifyKind(complaint.CreatedAt, DateTimeKind.Utc)),
+            new AdminComplaintReporterResponse(
+                complaint.Passenger.Id,
+                complaint.Passenger.FullName,
+                complaint.Passenger.Email),
+            complaint.Ride == null
+                ? null
+                : new AdminComplaintRideResponse(
+                    complaint.Ride.Id,
+                    complaint.Ride.PickupArea,
+                    complaint.Ride.Destination,
+                    complaint.Ride.Status.ToString()))).ToList());
+    }
+
     private Guid GetUserId() =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : Guid.Empty;
 
@@ -93,3 +126,18 @@ public sealed class CreateComplaintRequest
     [Required, StringLength(1000)]
     public string Description { get; set; } = string.Empty;
 }
+
+/// <summary>An unresolved complaint and its related reporter and optional ride.</summary>
+public sealed record AdminComplaintResponse(
+    Guid Id,
+    string Description,
+    string Status,
+    DateTimeOffset CreatedAt,
+    AdminComplaintReporterResponse Reporter,
+    AdminComplaintRideResponse? Ride);
+
+/// <summary>Identity details for the passenger who filed a complaint.</summary>
+public sealed record AdminComplaintReporterResponse(Guid Id, string Name, string Email);
+
+/// <summary>Route and status details for a complaint's ride, when supplied.</summary>
+public sealed record AdminComplaintRideResponse(Guid Id, string Pickup, string Destination, string Status);

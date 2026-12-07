@@ -59,6 +59,7 @@ class DocumentService {
     required String documentType,
     required String fileName,
     required Uint8List bytes,
+    bool preserveSessionOnUnauthorized = false,
   }) async {
     if (bytes.isEmpty) {
       throw const FormatException('Select a file to upload.');
@@ -73,6 +74,7 @@ class DocumentService {
       fileField: 'file',
       fileName: fileName,
       fileBytes: bytes,
+      clearTokenOnUnauthorized: !preserveSessionOnUnauthorized,
     );
     return VerificationDocument(
       id: response['id']?.toString() ?? '',

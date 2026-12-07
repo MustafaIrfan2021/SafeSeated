@@ -1,8 +1,13 @@
 class ApiConfig {
   const ApiConfig._();
 
+  static const bool documentUploadDiagnostics = bool.fromEnvironment(
+    'DOCUMENT_UPLOAD_DIAGNOSTICS',
+    defaultValue: false,
+  );
+
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://mustafairfan-001-site1.gtempurl.com/api',
+    defaultValue: 'https://safeseatedapp.runasp.net/api',
   );
 }

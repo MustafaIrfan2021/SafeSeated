@@ -20,11 +20,20 @@ public class DocumentsController : ControllerBase
 
     private readonly SafeSeatedDbContext _db;
     private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<DocumentsController> _logger;
+    private readonly bool _uploadDiagnosticsEnabled;
 
-    public DocumentsController(SafeSeatedDbContext db, IWebHostEnvironment environment)
+    public DocumentsController(
+        SafeSeatedDbContext db,
+        IWebHostEnvironment environment,
+        IConfiguration configuration,
+        ILogger<DocumentsController> logger)
     {
         _db = db;
         _environment = environment;
+        _logger = logger;
+        _uploadDiagnosticsEnabled = configuration.GetValue<bool>(
+            "DocumentUploadDiagnostics:Enabled");
     }
 
     [HttpPost]
@@ -32,40 +41,116 @@ public class DocumentsController : ControllerBase
     [RequestSizeLimit(MaxFileSizeBytes + 64 * 1024)]
     public async Task<IActionResult> Upload([FromForm] string documentType, IFormFile? file)
     {
+        var diagnosticType = GetSafeDiagnosticDocumentType(documentType);
+        LogUploadDiagnostic(
+            "request_received",
+            diagnosticType,
+            filePresent: file != null,
+            fileSizeBytes: file?.Length);
+
         if (file == null || file.Length == 0)
+        {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: file == null ? "file_missing" : "file_empty",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(file), "Select a file to upload.");
+        }
         if (file.Length > MaxFileSizeBytes)
+        {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "file_too_large",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(file), "File size must not exceed 5 MB.");
+        }
 
         var extension = Path.GetExtension(file.FileName);
         if (!AllowedExtensions.Contains(extension))
+        {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "unsupported_extension",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(file), "Only .jpg, .jpeg, .png, and .pdf files are allowed.");
+        }
 
         if (int.TryParse(documentType, out _)
             || !Enum.TryParse<DocumentType>(documentType, ignoreCase: true, out var type)
             || !Enum.IsDefined(type))
         {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "invalid_document_type",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(documentType), "Document type is invalid.");
         }
 
         var userId = GetUserId();
         var user = await _db.Users.FirstOrDefaultAsync(candidate => candidate.Id == userId);
         if (user == null)
+        {
+            LogUploadDiagnostic(
+                "authorization_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "user_not_found",
+                statusCode: StatusCodes.Status401Unauthorized);
             return Unauthorized();
+        }
         if (user.Role is not UserRole.Passenger and not UserRole.Driver)
+        {
+            LogUploadDiagnostic(
+                "authorization_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "unsupported_user_role",
+                statusCode: StatusCodes.Status403Forbidden);
             return Forbid();
+        }
         if (!GetRequiredDocumentTypes(user.Role).Contains(type))
+        {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "document_type_not_allowed_for_role",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(documentType), "This document type is not allowed for your account.");
+        }
 
         var originalFileName = Path.GetFileName(file.FileName);
         if (originalFileName.Length > 255)
+        {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "filename_too_long",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(file), "File name must not exceed 255 characters.");
+        }
 
         if (file.ContentType.Length > 100)
+        {
+            LogUploadDiagnostic(
+                "validation_rejected",
+                diagnosticType,
+                result: "rejected",
+                reason: "content_type_too_long",
+                statusCode: StatusCodes.Status400BadRequest);
             return FieldError(nameof(file), "File content type is too long.");
+        }
 
         var uploadDirectory = GetUploadDirectory();
-        Directory.CreateDirectory(uploadDirectory);
         var savedFileName = $"{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
         var fullPath = Path.Combine(uploadDirectory, savedFileName);
         var relativePath = $"/uploads/{savedFileName}";
@@ -81,19 +166,52 @@ public class DocumentsController : ControllerBase
         };
         try
         {
+            Directory.CreateDirectory(uploadDirectory);
+        }
+        catch (Exception exception)
+        {
+            LogUploadDiagnostic(
+                "storage_failed",
+                diagnosticType,
+                result: "failure",
+                statusCode: StatusCodes.Status500InternalServerError,
+                stage: "create_directory",
+                exceptionType: exception.GetType().Name,
+                innerExceptionType: exception.GetBaseException().GetType().Name);
+            throw;
+        }
+
+        var stage = "write_file";
+        try
+        {
             await using (var stream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 await file.CopyToAsync(stream);
 
             _db.UserDocuments.Add(document);
             user.Status = UserStatus.Pending;
+            stage = "database_save";
             await _db.SaveChangesAsync();
         }
-        catch
+        catch (Exception exception)
         {
+            LogUploadDiagnostic(
+                "storage_failed",
+                diagnosticType,
+                result: "failure",
+                statusCode: StatusCodes.Status500InternalServerError,
+                stage: stage,
+                exceptionType: exception.GetType().Name,
+                innerExceptionType: exception.GetBaseException().GetType().Name);
             if (System.IO.File.Exists(fullPath))
                 System.IO.File.Delete(fullPath);
             throw;
         }
+
+        LogUploadDiagnostic(
+            "upload_completed",
+            diagnosticType,
+            result: "success",
+            statusCode: StatusCodes.Status201Created);
 
         return Created($"/api/documents/me", new
         {
@@ -287,6 +405,84 @@ public class DocumentsController : ControllerBase
         {
             Status = StatusCodes.Status400BadRequest
         });
+
+    private void LogUploadDiagnostic(
+        string eventName,
+        string documentType,
+        string result = "observed",
+        string? reason = null,
+        int? statusCode = null,
+        bool? filePresent = null,
+        long? fileSizeBytes = null,
+        string? stage = null,
+        string? exceptionType = null,
+        string? innerExceptionType = null)
+    {
+        if (!_uploadDiagnosticsEnabled)
+            return;
+
+        var message =
+            "Document upload diagnostic event={Event} traceId={TraceId} documentType={DocumentType} " +
+            "result={Result} reason={Reason} statusCode={StatusCode} filePresent={FilePresent} " +
+            "fileSizeBytes={FileSizeBytes} stage={Stage} exceptionType={ExceptionType} " +
+            "innerExceptionType={InnerExceptionType}";
+        if (exceptionType != null)
+        {
+            _logger.LogError(
+                message,
+                eventName,
+                HttpContext.TraceIdentifier,
+                documentType,
+                result,
+                reason,
+                statusCode,
+                filePresent,
+                fileSizeBytes,
+                stage,
+                exceptionType,
+                innerExceptionType);
+        }
+        else if (result == "rejected")
+        {
+            _logger.LogWarning(
+                message,
+                eventName,
+                HttpContext.TraceIdentifier,
+                documentType,
+                result,
+                reason,
+                statusCode,
+                filePresent,
+                fileSizeBytes,
+                stage,
+                exceptionType,
+                innerExceptionType);
+        }
+        else
+        {
+            _logger.LogInformation(
+                message,
+                eventName,
+                HttpContext.TraceIdentifier,
+                documentType,
+                result,
+                reason,
+                statusCode,
+                filePresent,
+                fileSizeBytes,
+                stage,
+                exceptionType,
+                innerExceptionType);
+        }
+    }
+
+    private static string GetSafeDiagnosticDocumentType(string? value) =>
+        !string.IsNullOrEmpty(value)
+        && !int.TryParse(value, out _)
+        && Enum.TryParse<DocumentType>(value, ignoreCase: true, out var parsed)
+        && Enum.IsDefined(parsed)
+            ? parsed.ToString()
+            : "Invalid";
 
     internal static DocumentType[] GetRequiredDocumentTypes(UserRole role) =>
         role == UserRole.Passenger

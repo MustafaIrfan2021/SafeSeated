@@ -26,20 +26,6 @@ const data = {
     { id: 'P5', name: 'Sidra Javed', phone: '0311-1000005', type: 'University student', inst: 'NED', account: 'Suspended', status: 'Approved', note: '', date: '09 Oct', docs: docs('passengers') },
     { id: 'P6', name: 'Mehwish Rao', phone: '0311-1000006', type: 'Bank employee', inst: 'Bank branch, Karachi', account: 'Active', status: 'Pending Review', note: '', date: '25 Oct', docs: docs('passengers', 'Uploaded') },
   ],
-  routes: [
-    { id: 'R1', driverId: 'D1', from: 'Gulshan-e-Iqbal', to: 'SMIU Campus', when: '26 Oct · 08:00', seats: 3, fare: 336, status: 'Published' },
-    { id: 'R2', driverId: 'D1', from: 'Clifton', to: 'IBA City Campus', when: '26 Oct · 17:30', seats: 2, fare: 420, status: 'Published' },
-    { id: 'R3', driverId: 'D1', from: 'North Nazimabad', to: 'Saddar', when: '25 Oct · 09:00', seats: 3, fare: 380, status: 'Cancelled' },
-    { id: 'R4', driverId: 'D7', from: 'DHA Phase 5', to: 'NED University', when: '27 Oct · 07:45', seats: 3, fare: 450, status: 'Published' },
-    { id: 'R5', driverId: 'D7', from: 'PECHS', to: 'Karachi University', when: '24 Oct · 16:30', seats: 2, fare: 300, status: 'Completed' },
-    { id: 'R6', driverId: 'D8', from: 'Bahadurabad', to: 'SZABIST Clifton', when: '28 Oct · 08:15', seats: 3, fare: 380, status: 'Published' },
-  ],
-  bookings: [
-    { id: 'B1', routeId: 'R1', passengerId: 'P3', status: 'Completed' }, { id: 'B2', routeId: 'R2', passengerId: 'P1', status: 'Completed' },
-    { id: 'B3', routeId: 'R1', passengerId: 'P1', status: 'Accepted' }, { id: 'B4', routeId: 'R2', passengerId: 'P2', status: 'Pending' },
-    { id: 'B5', routeId: 'R1', passengerId: 'P4', status: 'Accepted' }, { id: 'B6', routeId: 'R3', passengerId: 'P6', status: 'Cancelled' },
-    { id: 'B7', routeId: 'R4', passengerId: 'P4', status: 'Accepted' }, { id: 'B8', routeId: 'R6', passengerId: 'P3', status: 'Pending' },
-  ],
   // Driver service fees owed to SafeSeated. Drivers pay and upload proof; admin confirms.
   payments: [
     { id: 'T1', driverId: 'D1', bookingId: 'B1', fare: 1000, fee: 200, status: 'Confirmed', method: 'JazzCash', ref: 'JC-77120', date: '18 Oct', reason: '' },
@@ -66,7 +52,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const notify = () => subs.forEach(f => f());
 const now = () => new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'https://mustafairfan-001-site1.gtempurl.com/api')
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ||
+  'https://safeseatedapp.runasp.net/api')
   .replace(/\/+$/, '');
 const TOKEN_KEY = 'safeseated_admin_token';
 const ADMIN_KEY = 'safeseated_admin_user';
@@ -164,10 +151,28 @@ export const api = {
       body: JSON.stringify({ status }),
     });
   },
+  async adminDashboard() {
+    return request('/admin/dashboard');
+  },
+  async adminComplaints() {
+    return request('/admin/complaints');
+  },
+  async adminRides({ page = 1, pageSize = 20, search = '', status = '' } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (search.trim()) params.set('search', search.trim());
+    if (status && status !== 'All') params.set('status', status);
+    return request(`/admin/rides?${params}`);
+  },
+  async adminBookings({ page = 1, pageSize = 20, search = '', status = '' } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (search.trim()) params.set('search', search.trim());
+    if (status && status !== 'All') params.set('status', status);
+    return request(`/admin/bookings?${params}`);
+  },
   async emergencyAlerts() {
     return request('/admin/emergency-alerts');
   },
-  list: name => data[name],                  // GET /drivers /passengers /routes /bookings /payments /incidents /log
+  list: name => data[name],                  // GET /drivers /passengers /payments /incidents /log
   async update(name, id, patch) {            // PATCH /<name>/:id
     await wait(120);
     Object.assign(data[name].find(x => x.id === id), patch);

@@ -14,7 +14,7 @@ const TABS = [['dashboard', 'Dashboard', 'dashboard'], ['drivers', 'Drivers', 'd
 
 export default function App() {
   const [user, setUser] = useState(() => api.restoreSession()), [tab, setTab] = useState('dashboard'), [err, setErr] = useState(''), [show, setShow] = useState(false), [busy, setBusy] = useState(false);
-  const demoTabs = new Set(['dashboard', 'rides', 'payments', 'settings', 'log']);
+  const demoTabs = new Set(['payments', 'settings', 'log']);
 
   useEffect(() => {
     const handleLogout = () => setUser(null);
