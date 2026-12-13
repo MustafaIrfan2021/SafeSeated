@@ -141,19 +141,23 @@ class DriverProfileScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () async {
-              await ref.read(authStateProvider.notifier).logout();
-              if (context.mounted) context.go(AppRoutes.welcome);
+              try {
+                await ref.read(authStateProvider.notifier).logout();
+                if (context.mounted) context.go(AppRoutes.welcome);
+              } on Exception {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Could not stop live sharing. Reconnect and try logging out again.',
+                      ),
+                    ),
+                  );
+                }
+              }
             },
             icon: const Icon(Icons.logout),
             label: const Text('Log out'),
-          ),
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: () async {
-              await ref.read(authStateProvider.notifier).resetDemoData();
-              if (context.mounted) context.go(AppRoutes.welcome);
-            },
-            child: const Text('Reset demo data'),
           ),
         ],
       ),

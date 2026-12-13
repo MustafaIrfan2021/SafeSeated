@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SafeSeatedBackend.Data;
 using SafeSeatedBackend.Models;
+using SafeSeatedBackend.Services;
 
 namespace SafeSeatedBackend.Controllers;
 
@@ -15,10 +16,17 @@ namespace SafeSeatedBackend.Controllers;
 public sealed class BookingsController : ControllerBase
 {
     private readonly SafeSeatedDbContext _db;
+    private readonly IPlatformEventsService _platformEvents;
+    private readonly ILiveTripSharingService _liveTripSharing;
 
-    public BookingsController(SafeSeatedDbContext db)
+    public BookingsController(
+        SafeSeatedDbContext db,
+        IPlatformEventsService platformEvents,
+        ILiveTripSharingService liveTripSharing)
     {
         _db = db;
+        _platformEvents = platformEvents;
+        _liveTripSharing = liveTripSharing;
     }
 
     [HttpPost]
@@ -74,6 +82,29 @@ public sealed class BookingsController : ControllerBase
             UpdatedAt = DateTime.UtcNow
         };
         _db.Bookings.Add(booking);
+        var eventKey = $"booking:{booking.Id}:created";
+        _platformEvents.AddActivityEvent(new ActivityEvent
+        {
+            EventKey = eventKey,
+            EventType = "BookingCreated",
+            ActorUserId = passenger.Id,
+            ActorName = passenger.FullName,
+            ActorRole = passenger.Role.ToString(),
+            Description = $"Passenger created a booking for ride {ride.Id}.",
+            RelatedUserId = ride.DriverId,
+            RelatedBookingId = booking.Id,
+            RelatedRideId = ride.Id
+        });
+        _platformEvents.AddNotification(new UserNotification
+        {
+            RecipientUserId = ride.DriverId,
+            EventType = "BookingCreated",
+            Title = "New booking request",
+            Message = $"{passenger.FullName} requested {seats.Value} seat(s) on your ride.",
+            DeduplicationKey = eventKey,
+            RelatedBookingId = booking.Id,
+            RelatedRideId = ride.Id
+        });
         await _db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -222,6 +253,7 @@ public sealed class BookingsController : ControllerBase
 
             booking.Status = nextStatus;
             booking.UpdatedAt = DateTime.UtcNow;
+            AddStatusEvents(booking, nextStatus, isPassenger);
             await _db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Ok(new { bookingId = booking.Id, status = booking.Status.ToString() });
@@ -229,8 +261,79 @@ public sealed class BookingsController : ControllerBase
 
         booking.Status = nextStatus;
         booking.UpdatedAt = DateTime.UtcNow;
+        AddStatusEvents(booking, nextStatus, isPassenger);
+        if (nextStatus is BookingStatus.Completed or BookingStatus.Cancelled)
+            await _liveTripSharing.RevokeForBookingAsync(booking.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return Ok(new { bookingId = booking.Id, status = booking.Status.ToString() });
+    }
+
+    private void AddStatusEvents(Booking booking, BookingStatus status, bool actorIsPassenger)
+    {
+        if (status is not BookingStatus.Accepted
+            and not BookingStatus.Rejected
+            and not BookingStatus.Cancelled
+            and not BookingStatus.Active
+            and not BookingStatus.Completed)
+            return;
+
+        var actor = actorIsPassenger ? booking.Passenger : booking.Ride.Driver;
+        var recipientId = actorIsPassenger ? booking.Ride.DriverId : booking.PassengerId;
+        var eventType = status switch
+        {
+            BookingStatus.Active => "TripStarted",
+            BookingStatus.Completed => "TripCompleted",
+            _ => $"Booking{status}"
+        };
+        var eventKey = status switch
+        {
+            BookingStatus.Active => $"booking:{booking.Id}:trip-started",
+            BookingStatus.Completed => $"booking:{booking.Id}:trip-completed",
+            _ => $"booking:{booking.Id}:{status.ToString().ToLowerInvariant()}"
+        };
+        var title = status switch
+        {
+            BookingStatus.Accepted => "Booking accepted",
+            BookingStatus.Rejected => "Booking rejected",
+            BookingStatus.Cancelled => "Booking cancelled",
+            BookingStatus.Active => "Trip started",
+            _ => "Trip completed"
+        };
+        var message = status switch
+        {
+            BookingStatus.Accepted => "Your ride booking has been accepted.",
+            BookingStatus.Rejected => "Your ride booking has been rejected.",
+            BookingStatus.Cancelled => "A booking for your ride has been cancelled.",
+            BookingStatus.Active => "Your driver has started the trip.",
+            _ => "Your trip has been completed."
+        };
+
+        if (status is BookingStatus.Accepted or BookingStatus.Rejected or BookingStatus.Cancelled)
+        {
+            _platformEvents.AddActivityEvent(new ActivityEvent
+            {
+                EventKey = eventKey,
+                EventType = eventType,
+                ActorUserId = actor.Id,
+                ActorName = actor.FullName,
+                ActorRole = actor.Role.ToString(),
+                Description = $"Booking {booking.Id} was {status.ToString().ToLowerInvariant()}.",
+                RelatedUserId = recipientId,
+                RelatedBookingId = booking.Id,
+                RelatedRideId = booking.RideId
+            });
+        }
+
+        _platformEvents.AddNotification(new UserNotification
+        {
+            RecipientUserId = recipientId,
+            EventType = eventType,
+            Title = title,
+            Message = message,
+            DeduplicationKey = eventKey,
+            RelatedBookingId = booking.Id,
+            RelatedRideId = booking.RideId
+        });
     }
 
     private IQueryable<Booking> GetBookingQuery() =>

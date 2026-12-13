@@ -39,11 +39,22 @@ class ApiClient {
     bool authenticated = true,
   }) => _send('POST', path, body: body, authenticated: authenticated);
 
+  Future<Map<String, dynamic>> putJson(
+    String path,
+    Map<String, dynamic> body, {
+    bool authenticated = true,
+  }) => _send('PUT', path, body: body, authenticated: authenticated);
+
   Future<Map<String, dynamic>> patchJson(
     String path,
     Map<String, dynamic> body, {
     bool authenticated = true,
   }) => _send('PATCH', path, body: body, authenticated: authenticated);
+
+  Future<Map<String, dynamic>> patch(
+    String path, {
+    bool authenticated = true,
+  }) => _send('PATCH', path, authenticated: authenticated);
 
   Future<List<dynamic>> getJsonList(
     String path, {

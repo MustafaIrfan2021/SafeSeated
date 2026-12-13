@@ -3,6 +3,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/jwt_expiration.dart';
 import '../../../core/network/token_storage.dart';
 import '../domain/models/notification_item.dart';
+import '../domain/models/notification_page.dart';
 import '../domain/models/user.dart';
 import '../domain/models/user_role.dart';
 import '../domain/models/verification_status.dart';
@@ -307,10 +308,39 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<List<NotificationItem>> getNotifications(String userEmail) async => [];
+  Future<NotificationPage> getNotifications(
+    String userEmail, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final response = await _api.getJson(
+      '/notifications/me?page=$page&pageSize=$pageSize',
+    );
+    return NotificationPage.fromJson(response, userEmail: userEmail);
+  }
 
   @override
-  Future<void> markNotificationsRead(String userEmail) async {}
+  Future<NotificationItem> markNotificationRead(
+    String userEmail,
+    String notificationId,
+  ) async {
+    final response = await _api.patch(
+      '/notifications/${Uri.encodeComponent(notificationId)}/read',
+    );
+    return NotificationItem.fromJson(response, userEmail: userEmail);
+  }
+
+  @override
+  Future<int> markNotificationsRead(String userEmail) async {
+    final response = await _api.patch('/notifications/read-all');
+    final updatedCount = response['updatedCount'];
+    if (updatedCount is! int) {
+      throw const ApiException(
+        message: 'The API returned an invalid read-all response.',
+      );
+    }
+    return updatedCount;
+  }
 
   @override
   Future<void> simulateApproval(String userEmail) async {

@@ -22,11 +22,6 @@ class DriverRidesScreen extends ConsumerWidget {
         title: const Text('My rides'),
         automaticallyImplyLeading: false,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(AppRoutes.driverPostRide),
-        icon: const Icon(Icons.add),
-        label: const Text('Post ride'),
-      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(driverRidesProvider(user.email));
@@ -36,6 +31,7 @@ class DriverRidesScreen extends ConsumerWidget {
           data: (items) {
             if (items.isEmpty) {
               return ListView(
+                padding: const EdgeInsets.only(bottom: 152),
                 children: [
                   SizedBox(height: 100),
                   Center(child: Text('No rides posted yet.')),
@@ -43,7 +39,7 @@ class DriverRidesScreen extends ConsumerWidget {
               );
             }
             return ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 152),
               itemCount: items.length,
               itemBuilder: (context, index) => _RideCard(
                 ride: items[index],
@@ -363,6 +359,7 @@ class _DriverRideFormState extends ConsumerState<DriverRideForm> {
         decoration: const InputDecoration(labelText: 'Pickup location'),
         validator: _required,
       ),
+      const SizedBox(height: 12),
       TextFormField(
         controller: _to,
         decoration: const InputDecoration(labelText: 'Destination'),
@@ -375,11 +372,11 @@ class _DriverRideFormState extends ConsumerState<DriverRideForm> {
           return null;
         },
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Departure date'),
-        subtitle: Text('${_date.day}/${_date.month}/${_date.year}'),
-        trailing: const Icon(Icons.calendar_today_outlined),
+      const SizedBox(height: 12),
+      _buildPickerField(
+        title: 'Departure date',
+        value: '${_date.day}/${_date.month}/${_date.year}',
+        icon: Icons.calendar_today_outlined,
         onTap: () async {
           final selected = await showDatePicker(
             context: context,
@@ -396,11 +393,11 @@ class _DriverRideFormState extends ConsumerState<DriverRideForm> {
           if (selected != null) setState(() => _date = selected);
         },
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Departure time'),
-        subtitle: Text(_time.format(context)),
-        trailing: const Icon(Icons.access_time),
+      const SizedBox(height: 12),
+      _buildPickerField(
+        title: 'Departure time',
+        value: _time.format(context),
+        icon: Icons.access_time,
         onTap: () async {
           final selected = await showTimePicker(
             context: context,
@@ -409,6 +406,7 @@ class _DriverRideFormState extends ConsumerState<DriverRideForm> {
           if (selected != null) setState(() => _time = selected);
         },
       ),
+      const SizedBox(height: 12),
       TextFormField(
         controller: _fare,
         decoration: const InputDecoration(labelText: 'Fare per seat (PKR)'),
@@ -420,6 +418,7 @@ class _DriverRideFormState extends ConsumerState<DriverRideForm> {
               : null;
         },
       ),
+      const SizedBox(height: 12),
       TextFormField(
         controller: _seats,
         decoration: const InputDecoration(labelText: 'Passenger seats (1–4)'),
@@ -486,6 +485,55 @@ class _DriverRideFormState extends ConsumerState<DriverRideForm> {
 
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'This field is required' : null;
+
+  Widget _buildPickerField({
+    required String title,
+    required String value,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(icon, color: AppColors.primary, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _RideStateLabel extends StatelessWidget {

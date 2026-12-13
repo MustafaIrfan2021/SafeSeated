@@ -1,0 +1,35 @@
+@baseUrl = http://localhost:5157
+@passengerToken = replace-with-passenger-token
+@bookingId = 00000000-0000-0000-0000-000000000000
+@shareToken = replace-with-43-character-share-token
+
+### Start or rotate sharing after the passenger explicitly consents
+POST {{baseUrl}}/api/bookings/{{bookingId}}/live-sharing
+Authorization: Bearer {{passengerToken}}
+Content-Type: application/json
+
+{
+  "consentConfirmed": true
+}
+
+### Upload the latest coordinates (overwrites the prior location)
+PUT {{baseUrl}}/api/bookings/{{bookingId}}/live-sharing/location
+Authorization: Bearer {{passengerToken}}
+Content-Type: application/json
+
+{
+  "latitude": 24.8607,
+  "longitude": 67.0011
+}
+
+### View the latest location (no account; token is a request header)
+GET {{baseUrl}}/api/public/trip-sharing/location
+X-Trip-Share-Token: {{shareToken}}
+
+### Revoke sharing and clear the stored coordinates
+DELETE {{baseUrl}}/api/bookings/{{bookingId}}/live-sharing
+Authorization: Bearer {{passengerToken}}
+
+### Public access rejects unknown tokens
+GET {{baseUrl}}/api/public/trip-sharing/location
+X-Trip-Share-Token: invalid-token

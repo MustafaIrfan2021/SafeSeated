@@ -13,28 +13,41 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _markNotificationsRead();
-    });
-  }
-
-  Future<void> _markNotificationsRead() async {
-    final user = ref.read(authStateProvider).value;
-    if (user == null) return;
+  Future<void> _markNotificationRead(
+    String email,
+    String notificationId,
+  ) async {
     try {
-      await ref.read(authRepositoryProvider).markNotificationsRead(user.email);
-      ref.invalidate(notificationsProvider(user.email));
+      await ref
+          .read(notificationsProvider(email).notifier)
+          .markRead(notificationId);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not update notifications: $error')),
+          SnackBar(
+            content: Text('Could not mark notification as read: $error'),
+          ),
         );
       }
     }
   }
+
+  Future<void> _markAllRead(String email) async {
+    try {
+      await ref.read(notificationsProvider(email).notifier).markAllRead();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not mark notifications as read: $error'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _refresh(String email) =>
+      ref.read(notificationsProvider(email).notifier).refresh();
 
   void _showPreferences() {
     showModalBottomSheet<void>(
@@ -114,14 +127,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authStateProvider).value;
-    final notificationsAsync = ref.watch(
-      notificationsProvider(user?.email ?? ''),
-    );
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final notificationsAsync = ref.watch(notificationsProvider(user.email));
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
+          if ((notificationsAsync.valueOrNull?.unreadCount ?? 0) > 0)
+            IconButton(
+              tooltip: 'Mark all as read',
+              icon: const Icon(Icons.done_all_rounded),
+              onPressed: () => _markAllRead(user.email),
+            ),
           IconButton(
             tooltip: 'Notification preferences',
             icon: const Icon(Icons.settings_outlined),
@@ -131,21 +151,54 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       ),
       body: SafeArea(
         child: notificationsAsync.when(
-          data: (list) {
-            if (list.isEmpty) {
-              return const Center(
-                child: Text(
-                  'No notifications yet',
-                  style: TextStyle(color: AppColors.textMuted),
-                ),
-              );
-            }
-
-            return ListView.builder(
+          data: (feed) => RefreshIndicator(
+            onRefresh: () => _refresh(user.email),
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
-              itemCount: list.length,
+              itemCount: feed.items.isEmpty
+                  ? 1
+                  : feed.items.length + (feed.hasMore ? 1 : 0),
               itemBuilder: (context, index) {
-                final item = list[index];
+                if (feed.items.isEmpty) {
+                  return SizedBox(
+                    height: MediaQuery.sizeOf(context).height * 0.65,
+                    child: const Center(
+                      child: Text(
+                        'No notifications yet',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    ),
+                  );
+                }
+                if (index >= feed.items.length) {
+                  if (feed.isLoadingMore) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  if (feed.loadMoreError != null) {
+                    return Center(
+                      child: TextButton(
+                        onPressed: () => ref
+                            .read(notificationsProvider(user.email).notifier)
+                            .loadMore(),
+                        child: const Text('Could not load more. Tap to retry.'),
+                      ),
+                    );
+                  }
+                  return Center(
+                    child: TextButton(
+                      onPressed: () => ref
+                          .read(notificationsProvider(user.email).notifier)
+                          .loadMore(),
+                      child: const Text('Load older notifications'),
+                    ),
+                  );
+                }
+
+                final item = feed.items[index];
                 return AppCard(
                   margin: const EdgeInsets.only(bottom: 10),
                   color: item.isRead ? Colors.white : AppColors.surfaceSubtle,
@@ -172,15 +225,17 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   item.time,
                                   style: const TextStyle(
@@ -201,14 +256,48 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           ],
                         ),
                       ),
+                      if (!item.isRead)
+                        IconButton(
+                          tooltip: 'Mark as read',
+                          visualDensity: VisualDensity.compact,
+                          iconSize: 20,
+                          onPressed: () =>
+                              _markNotificationRead(user.email, item.id),
+                          icon: const Icon(
+                            Icons.mark_email_read_outlined,
+                            color: AppColors.primary,
+                          ),
+                        ),
                     ],
                   ),
                 );
               },
-            );
-          },
+            ),
+          ),
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, _) => Center(child: Text('Error: $err')),
+          error: (error, _) => RefreshIndicator(
+            onRefresh: () => _refresh(user.email),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.65,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Could not load notifications: $error'),
+                        TextButton(
+                          onPressed: () => _refresh(user.email),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

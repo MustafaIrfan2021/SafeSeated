@@ -320,12 +320,16 @@ class _VerificationStatusScreenState
                                 : '${document.status}${document.rejectionReason == null ? '' : ' · ${document.rejectionReason}'}',
                             style: const TextStyle(fontSize: 11),
                           ),
-                          trailing: document == null
+                          trailing:
+                              document == null ||
+                                  document.status.toLowerCase() == 'rejected'
                               ? TextButton(
                                   onPressed: _uploading
                                       ? null
                                       : () => _upload(requirement),
-                                  child: const Text('Upload'),
+                                  child: Text(
+                                    document == null ? 'Upload' : 'Re-upload',
+                                  ),
                                 )
                               : document.isPending
                               ? TextButton(

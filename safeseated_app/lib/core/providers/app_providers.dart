@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/domain/models/user.dart';
 import '../../features/auth/domain/models/user_role.dart';
 import '../../features/auth/domain/models/verification_status.dart';
-import '../../features/auth/domain/models/notification_item.dart';
+import '../../features/auth/domain/models/notification_feed.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/data/api_auth_repository.dart';
 import '../../core/network/api_client.dart';
@@ -19,6 +21,10 @@ import '../../features/driver/domain/models/driver_fee_payment.dart';
 import '../../features/profile/data/document_service.dart';
 import '../../features/passenger/data/api_ride_repository.dart';
 import '../../features/passenger/data/api_booking_repository.dart';
+import '../../features/passenger/data/api_live_trip_sharing_repository.dart';
+import '../../features/passenger/data/secure_live_trip_share_storage.dart';
+import '../../features/passenger/domain/repositories/live_trip_sharing_repository.dart';
+import '../../features/passenger/presentation/services/live_trip_sharing_manager.dart';
 import '../../features/safety/data/api_safety_repository.dart';
 
 // Singletons for Mock Repositories
@@ -60,6 +66,29 @@ final bookingRepositoryProvider = Provider<BookingRepository>((ref) {
   return ApiBookingRepository(apiClient);
 });
 
+final liveTripSharingRepositoryProvider = Provider<LiveTripSharingRepository>((
+  ref,
+) {
+  final tokenStorage = SecureTokenStorage();
+  final apiClient = ApiClient(tokenStorage: tokenStorage);
+  ref.onDispose(apiClient.close);
+  return ApiLiveTripSharingRepository(apiClient);
+});
+
+final liveTripShareStorageProvider = Provider<LiveTripShareStorage>(
+  (ref) => SecureLiveTripShareStorage(),
+);
+
+final liveTripSharingManagerProvider =
+    StateNotifierProvider<LiveTripSharingManager, LiveTripShareState>((ref) {
+      final manager = LiveTripSharingManager(
+        repository: ref.watch(liveTripSharingRepositoryProvider),
+        storage: ref.watch(liveTripShareStorageProvider),
+        bookingRepository: ref.watch(bookingRepositoryProvider),
+      );
+      return manager;
+    });
+
 final safetyRepositoryProvider = Provider<SafetyRepository>((ref) {
   final tokenStorage = SecureTokenStorage();
   final apiClient = ApiClient(tokenStorage: tokenStorage);
@@ -70,8 +99,11 @@ final safetyRepositoryProvider = Provider<SafetyRepository>((ref) {
 // Auth State Notifier
 class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
   final AuthRepository _repo;
+  final Future<void> Function()? _beforeLogout;
 
-  AuthNotifier(this._repo) : super(const AsyncValue.loading()) {
+  AuthNotifier(this._repo, {Future<void> Function()? beforeLogout})
+    : _beforeLogout = beforeLogout,
+      super(const AsyncValue.loading()) {
     restoreSession();
   }
 
@@ -265,11 +297,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
   }
 
   Future<void> logout() async {
+    await _beforeLogout?.call();
     await _repo.logout();
     state = const AsyncValue.data(null);
   }
 
   Future<void> resetDemoData() async {
+    await _beforeLogout?.call();
     await _repo.resetDemoData();
     state = const AsyncValue.data(null);
   }
@@ -278,7 +312,11 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
 final authStateProvider =
     StateNotifierProvider<AuthNotifier, AsyncValue<User?>>((ref) {
       final repo = ref.watch(authRepositoryProvider);
-      return AuthNotifier(repo);
+      return AuthNotifier(
+        repo,
+        beforeLogout: () =>
+            ref.read(liveTripSharingManagerProvider.notifier).stopForLogout(),
+      );
     });
 
 // Search filter state for Passenger Home
@@ -431,11 +469,142 @@ final chatMessagesProvider = FutureProvider.family<List<ChatMessage>, int>((
   return repo.getChatMessages(bookingId);
 });
 
-// Notifications Provider
-final notificationsProvider =
-    FutureProvider.family<List<NotificationItem>, String>((ref, email) async {
-      final repo = ref.watch(authRepositoryProvider);
-      return repo.getNotifications(email);
+class NotificationsNotifier
+    extends StateNotifier<AsyncValue<NotificationFeed>> {
+  NotificationsNotifier(this._repository, this._userEmail)
+    : super(const AsyncValue.loading());
+
+  static const _pageSize = 20;
+  final AuthRepository _repository;
+  final String _userEmail;
+  bool _isRefreshing = false;
+  bool _isLoadingMore = false;
+
+  Future<void> refresh() async {
+    if (_isRefreshing) return;
+    _isRefreshing = true;
+    state = const AsyncValue.loading();
+    try {
+      final page = await _repository.getNotifications(
+        _userEmail,
+        page: 1,
+        pageSize: _pageSize,
+      );
+      if (mounted) state = AsyncValue.data(NotificationFeed.fromPage(page));
+    } catch (error, stackTrace) {
+      if (mounted) state = AsyncValue.error(error, stackTrace);
+    } finally {
+      _isRefreshing = false;
+    }
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null ||
+        !current.hasMore ||
+        _isLoadingMore ||
+        _isRefreshing) {
+      return;
+    }
+
+    _isLoadingMore = true;
+    state = AsyncValue.data(
+      current.copyWith(isLoadingMore: true, clearLoadMoreError: true),
+    );
+    try {
+      final nextPage = await _repository.getNotifications(
+        _userEmail,
+        page: current.page + 1,
+        pageSize: current.pageSize,
+      );
+      if (!mounted) return;
+      final latest = state.valueOrNull ?? current;
+      final loadedIds = latest.items.map((item) => item.id).toSet();
+      state = AsyncValue.data(
+        latest.copyWith(
+          items: [
+            ...latest.items,
+            ...nextPage.items.where((item) => !loadedIds.contains(item.id)),
+          ],
+          page: nextPage.page,
+          pageSize: nextPage.pageSize,
+          totalCount: nextPage.totalCount,
+          totalPages: nextPage.totalPages,
+          unreadCount: nextPage.unreadCount,
+          isLoadingMore: false,
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        final latest = state.valueOrNull ?? current;
+        state = AsyncValue.data(
+          latest.copyWith(
+            isLoadingMore: false,
+            loadMoreError: error.toString(),
+          ),
+        );
+      }
+    } finally {
+      _isLoadingMore = false;
+    }
+  }
+
+  Future<void> markRead(String notificationId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+
+    final updated = await _repository.markNotificationRead(
+      _userEmail,
+      notificationId,
+    );
+    if (!mounted) return;
+
+    final latest = state.valueOrNull ?? current;
+    final index = latest.items.indexWhere((item) => item.id == notificationId);
+    if (index == -1) return;
+    final items = [...latest.items];
+    final wasUnread = !items[index].isRead;
+    items[index] = updated;
+    state = AsyncValue.data(
+      latest.copyWith(
+        items: items,
+        unreadCount: wasUnread && updated.isRead && latest.unreadCount > 0
+            ? latest.unreadCount - 1
+            : latest.unreadCount,
+      ),
+    );
+  }
+
+  Future<void> markAllRead() async {
+    final current = state.valueOrNull;
+    if (current == null || current.unreadCount == 0) return;
+
+    await _repository.markNotificationsRead(_userEmail);
+    if (!mounted) return;
+
+    final latest = state.valueOrNull ?? current;
+    state = AsyncValue.data(
+      latest.copyWith(
+        items: latest.items
+            .map((item) => item.copyWith(isRead: true))
+            .toList(growable: false),
+        unreadCount: 0,
+      ),
+    );
+  }
+}
+
+final notificationsProvider = StateNotifierProvider.autoDispose
+    .family<NotificationsNotifier, AsyncValue<NotificationFeed>, String>((
+      ref,
+      email,
+    ) {
+      final notifier = NotificationsNotifier(
+        ref.watch(authRepositoryProvider),
+        email,
+      );
+      if (email.isNotEmpty) unawaited(notifier.refresh());
+      return notifier;
     });
 
 final passengerComplaintsProvider =

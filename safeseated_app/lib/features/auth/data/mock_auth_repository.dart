@@ -2,6 +2,7 @@ import '../domain/models/user.dart';
 import '../domain/models/user_role.dart';
 import '../domain/models/verification_status.dart';
 import '../domain/models/notification_item.dart';
+import '../domain/models/notification_page.dart';
 import '../domain/repositories/auth_repository.dart';
 import '../../../core/validation/form_validators.dart';
 
@@ -438,19 +439,59 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<List<NotificationItem>> getNotifications(String userEmail) async {
-    return _notifications
+  Future<NotificationPage> getNotifications(
+    String userEmail, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final items = _notifications
         .where((n) => n.toEmail.toLowerCase() == userEmail.toLowerCase())
         .toList();
+    final safePage = page < 1 ? 1 : page;
+    final safePageSize = pageSize.clamp(1, 100).toInt();
+    final start = (safePage - 1) * safePageSize;
+    return NotificationPage(
+      items: items.skip(start).take(safePageSize).toList(growable: false),
+      page: safePage,
+      pageSize: safePageSize,
+      totalCount: items.length,
+      totalPages: (items.length / safePageSize).ceil(),
+      unreadCount: items.where((item) => !item.isRead).length,
+    );
   }
 
   @override
-  Future<void> markNotificationsRead(String userEmail) async {
+  Future<NotificationItem> markNotificationRead(
+    String userEmail,
+    String notificationId,
+  ) async {
+    final index = _notifications.indexWhere(
+      (notification) =>
+          notification.id == notificationId &&
+          notification.toEmail.toLowerCase() == userEmail.toLowerCase(),
+    );
+    if (index == -1) {
+      throw StateError('The notification was not found.');
+    }
+    final notification = _notifications[index].copyWith(
+      isRead: true,
+      readAt: DateTime.now(),
+    );
+    _notifications[index] = notification;
+    return notification;
+  }
+
+  @override
+  Future<int> markNotificationsRead(String userEmail) async {
+    var updatedCount = 0;
     for (int i = 0; i < _notifications.length; i++) {
-      if (_notifications[i].toEmail.toLowerCase() == userEmail.toLowerCase()) {
+      if (_notifications[i].toEmail.toLowerCase() == userEmail.toLowerCase() &&
+          !_notifications[i].isRead) {
         _notifications[i] = _notifications[i].copyWith(isRead: true);
+        updatedCount++;
       }
     }
+    return updatedCount;
   }
 
   @override

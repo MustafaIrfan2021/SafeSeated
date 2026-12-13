@@ -77,8 +77,7 @@ class _PassengerHomeScreenState extends ConsumerState<PassengerHomeScreen> {
       notificationsProvider(user?.email ?? ''),
     );
 
-    final unreadCount =
-        notificationsAsync.value?.where((n) => !n.isRead).length ?? 0;
+    final unreadCount = notificationsAsync.valueOrNull?.unreadCount ?? 0;
 
     return Scaffold(
       body: SafeArea(
@@ -86,6 +85,11 @@ class _PassengerHomeScreenState extends ConsumerState<PassengerHomeScreen> {
           onRefresh: () async {
             ref.invalidate(availableRidesProvider);
             ref.invalidate(passengerRideRequestsProvider);
+            if (user != null) {
+              await ref
+                  .read(notificationsProvider(user.email).notifier)
+                  .refresh();
+            }
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -148,11 +152,27 @@ class _PassengerHomeScreenState extends ConsumerState<PassengerHomeScreen> {
                               right: 8,
                               top: 8,
                               child: Container(
-                                width: 10,
-                                height: 10,
+                                constraints: const BoxConstraints(
+                                  minWidth: 17,
+                                  minHeight: 17,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                alignment: Alignment.center,
                                 decoration: const BoxDecoration(
                                   color: AppColors.statusDangerText,
-                                  shape: BoxShape.circle,
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(9),
+                                  ),
+                                ),
+                                child: Text(
+                                  '$unreadCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),

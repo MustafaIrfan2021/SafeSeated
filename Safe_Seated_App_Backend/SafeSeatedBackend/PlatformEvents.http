@@ -1,0 +1,28 @@
+@baseUrl = http://localhost:5157
+@userToken = replace-with-passenger-or-driver-token
+@adminToken = replace-with-admin-token
+@notificationId = 00000000-0000-0000-0000-000000000000
+
+### Get my notifications
+GET {{baseUrl}}/api/notifications/me?page=1&pageSize=20
+Authorization: Bearer {{userToken}}
+
+### Get only unread notifications
+GET {{baseUrl}}/api/notifications/me?page=1&pageSize=20&unreadOnly=true
+Authorization: Bearer {{userToken}}
+
+### Mark one of my notifications as read
+PATCH {{baseUrl}}/api/notifications/{{notificationId}}/read
+Authorization: Bearer {{userToken}}
+
+### Mark all my unread notifications as read
+PATCH {{baseUrl}}/api/notifications/read-all
+Authorization: Bearer {{userToken}}
+
+### Get filtered Admin activity
+GET {{baseUrl}}/api/admin/activity-events?page=1&pageSize=20&eventType=BookingCreated&search=booking&from=2026-01-01T00:00:00Z&to=2026-12-31T23:59:59Z
+Authorization: Bearer {{adminToken}}
+
+### Activity log rejects a reversed date range
+GET {{baseUrl}}/api/admin/activity-events?from=2026-12-31T00:00:00Z&to=2026-01-01T00:00:00Z
+Authorization: Bearer {{adminToken}}

@@ -116,6 +116,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
+        path: AppRoutes.driverNotifications,
+        builder: (context, state) => const NotificationsScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.driverShell,
         builder: (context, state) => const DriverShellScreen(initialTab: 0),
       ),

@@ -76,10 +76,22 @@ class DocumentService {
       fileBytes: bytes,
       clearTokenOnUnauthorized: !preserveSessionOnUnauthorized,
     );
+    final id = response['id']?.toString();
+    final responseType = response['documentType']?.toString();
+    final status = response['status']?.toString();
+    if (id == null ||
+        id.isEmpty ||
+        responseType?.toLowerCase() != documentType.toLowerCase() ||
+        status?.toLowerCase() != 'pending') {
+      throw const FormatException(
+        'The server did not confirm this document upload as pending.',
+      );
+    }
+
     return VerificationDocument(
-      id: response['id']?.toString() ?? '',
-      documentType: response['documentType']?.toString() ?? documentType,
-      status: response['status']?.toString() ?? 'Pending',
+      id: id,
+      documentType: responseType!,
+      status: status!,
       uploadedAt: DateTime.tryParse(response['uploadedAt']?.toString() ?? ''),
       originalFileName: fileName,
       fileUrl: response['fileUrl']?.toString() ?? '',

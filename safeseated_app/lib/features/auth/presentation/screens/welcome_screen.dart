@@ -47,7 +47,7 @@ class WelcomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     const Text(
-                      'SafeSeated',
+                      'Rydly',
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w900,

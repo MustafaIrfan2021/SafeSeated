@@ -17,10 +17,78 @@ namespace SafeSeatedBackend.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("SafeSeatedBackend.Models.ActivityEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("RelatedBookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedRideId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("EventKey")
+                        .IsUnique();
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("RelatedBookingId");
+
+                    b.HasIndex("RelatedRideId");
+
+                    b.HasIndex("RelatedUserId");
+
+                    b.HasIndex("ActorRole", "OccurredAt");
+
+                    b.HasIndex("EventType", "OccurredAt");
+
+                    b.ToTable("ActivityEvents");
+                });
 
             modelBuilder.Entity("SafeSeatedBackend.Models.Booking", b =>
                 {
@@ -271,6 +339,56 @@ namespace SafeSeatedBackend.Migrations
                         .IsUnique();
 
                     b.ToTable("EmergencyAlerts");
+                });
+
+            modelBuilder.Entity("SafeSeatedBackend.Models.LiveTripShare", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double?>("LatestLatitude")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("LatestLongitude")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime?>("LocationUpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("LiveTripShares", t =>
+                        {
+                            t.HasCheckConstraint("CK_LiveTripShares_LatestLatitude", "[LatestLatitude] IS NULL OR ([LatestLatitude] >= -90 AND [LatestLatitude] <= 90)");
+
+                            t.HasCheckConstraint("CK_LiveTripShares_LatestLongitude", "[LatestLongitude] IS NULL OR ([LatestLongitude] >= -180 AND [LatestLongitude] <= 180)");
+
+                            t.HasCheckConstraint("CK_LiveTripShares_LocationCoordinates", "([LatestLatitude] IS NULL AND [LatestLongitude] IS NULL AND [LocationUpdatedAt] IS NULL) OR ([LatestLatitude] IS NOT NULL AND [LatestLongitude] IS NOT NULL AND [LocationUpdatedAt] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("SafeSeatedBackend.Models.PassengerProfile", b =>
@@ -590,6 +708,87 @@ namespace SafeSeatedBackend.Migrations
                     b.ToTable("VerificationDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("SafeSeatedBackend.Models.UserNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DeduplicationKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedBookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("RelatedRideId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RelatedBookingId");
+
+                    b.HasIndex("RelatedRideId");
+
+                    b.HasIndex("RecipientUserId", "CreatedAt");
+
+                    b.HasIndex("RecipientUserId", "DeduplicationKey")
+                        .IsUnique();
+
+                    b.HasIndex("RecipientUserId", "ReadAt");
+
+                    b.ToTable("UserNotifications");
+                });
+
+            modelBuilder.Entity("SafeSeatedBackend.Models.ActivityEvent", b =>
+                {
+                    b.HasOne("SafeSeatedBackend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SafeSeatedBackend.Models.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedBookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SafeSeatedBackend.Models.Ride", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedRideId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SafeSeatedBackend.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("SafeSeatedBackend.Models.Booking", b =>
                 {
                     b.HasOne("SafeSeatedBackend.Models.User", "Passenger")
@@ -655,6 +854,17 @@ namespace SafeSeatedBackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("SafeSeatedBackend.Models.LiveTripShare", b =>
+                {
+                    b.HasOne("SafeSeatedBackend.Models.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+                });
+
             modelBuilder.Entity("SafeSeatedBackend.Models.PassengerProfile", b =>
                 {
                     b.HasOne("SafeSeatedBackend.Models.User", "User")
@@ -717,6 +927,27 @@ namespace SafeSeatedBackend.Migrations
                     b.Navigation("ReviewedByAdmin");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("SafeSeatedBackend.Models.UserNotification", b =>
+                {
+                    b.HasOne("SafeSeatedBackend.Models.User", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SafeSeatedBackend.Models.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedBookingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SafeSeatedBackend.Models.Ride", null)
+                        .WithMany()
+                        .HasForeignKey("RelatedRideId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Recipient");
                 });
 
             modelBuilder.Entity("SafeSeatedBackend.Models.Ride", b =>

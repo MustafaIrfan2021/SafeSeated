@@ -8,13 +8,27 @@ import Payments from './pages/Payments.jsx';
 import Safety from './pages/Safety.jsx';
 import Settings from './pages/Settings.jsx';
 import Log from './pages/Log.jsx';
+import PublicTripTracking from './pages/PublicTripTracking.jsx';
 
 const TABS = [['dashboard', 'Dashboard', 'dashboard'], ['drivers', 'Drivers', 'drivers'], ['passengers', 'Passengers', 'passengers'], ['rides', 'Rides & bookings', 'rides'],
   ['payments', 'Payments & fees', 'payments'], ['safety', 'Emergency SOS', 'safety'], ['settings', 'Settings', 'settings'], ['log', 'Activity log', 'log']];
 
+function getTrackingRoute() {
+  if (!window.location.hash.startsWith('#/track')) return null;
+  const match = window.location.hash.match(/^#\/track\/([A-Za-z0-9_-]{43})$/);
+  return { token: match?.[1] ?? '' };
+}
+
 export default function App() {
   const [user, setUser] = useState(() => api.restoreSession()), [tab, setTab] = useState('dashboard'), [err, setErr] = useState(''), [show, setShow] = useState(false), [busy, setBusy] = useState(false);
-  const demoTabs = new Set(['payments', 'settings', 'log']);
+  const [trackingRoute, setTrackingRoute] = useState(getTrackingRoute);
+  const demoTabs = new Set(['payments', 'settings']);
+
+  useEffect(() => {
+    const handleHashChange = () => setTrackingRoute(getTrackingRoute());
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   useEffect(() => {
     const handleLogout = () => setUser(null);
@@ -28,6 +42,7 @@ export default function App() {
     try { setUser(await api.login(f.get('email'), f.get('password'))); } catch (x) { setErr(x.message); }
     setBusy(false);
   }
+  if (trackingRoute) return <PublicTripTracking token={trackingRoute.token} />;
   if (!user) return (
     <div className="lg">
       <section className="lg-art">

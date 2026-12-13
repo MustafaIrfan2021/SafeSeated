@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_routes.dart';
 import '../../../../core/providers/app_providers.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/avatar_widget.dart';
 import '../../../../core/widgets/status_pill.dart';
@@ -68,7 +67,7 @@ class PassengerProfileScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Passenger · SafeSeated member',
+                      'Passenger · Rydly Member',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 12,
@@ -168,33 +167,25 @@ class PassengerProfileScreen extends ConsumerWidget {
                   );
 
                   if (confirm == true) {
-                    await ref.read(authStateProvider.notifier).logout();
-                    if (context.mounted) {
-                      context.go(AppRoutes.welcome);
+                    try {
+                      await ref.read(authStateProvider.notifier).logout();
+                      if (context.mounted) {
+                        context.go(AppRoutes.welcome);
+                      }
+                    } on Exception {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Could not stop live sharing. Reconnect and try logging out again.',
+                            ),
+                          ),
+                        );
+                      }
                     }
                   }
                 },
               ),
-              const SizedBox(height: 20),
-
-              // Demo helper reset button
-              AppButton(
-                text: 'Reset Demo Data to Initial State',
-                variant: AppButtonVariant.outline,
-                onPressed: () async {
-                  await ref.read(authStateProvider.notifier).resetDemoData();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Demo data has been reset.'),
-                        backgroundColor: AppColors.primary,
-                      ),
-                    );
-                    context.go(AppRoutes.welcome);
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
             ],
           ),
         ),

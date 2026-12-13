@@ -34,6 +34,7 @@ class AppRoutes {
   static const String driverProfile = '/driver/profile';
   static const String driverPostRide = '/driver/post-ride';
   static const String driverPayFee = '/driver/pay-fee';
+  static const String driverNotifications = '/driver/notifications';
   static const String driverVehicle = '/driver/profile/vehicle';
   static const String driverReviews = '/driver/profile/reviews';
 }

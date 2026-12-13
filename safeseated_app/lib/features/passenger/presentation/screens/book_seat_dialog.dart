@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/providers/app_providers.dart';
+import '../../../../core/utils/pakistan_time.dart';
 import '../../domain/models/ride.dart';
 import '../../../../core/widgets/app_button.dart';
 
@@ -23,7 +25,10 @@ class _BookSeatDialogState extends ConsumerState<BookSeatDialog> {
   void initState() {
     super.initState();
     _pickupTimeController = TextEditingController(
-      text: widget.ride.departureAt.toUtc().toIso8601String(),
+      text: DateFormat(
+        'd MMM yyyy, h:mm a',
+        'en',
+      ).format(PakistanTime.toPakistan(widget.ride.departureAt)),
     );
   }
 
@@ -35,6 +40,15 @@ class _BookSeatDialogState extends ConsumerState<BookSeatDialog> {
 
   int get _maxAvailable => widget.ride.seatsAvailable;
   int get _totalFare => widget.ride.farePerSeat * _seats;
+
+  String _pickupTimeForSubmission(String value) {
+    try {
+      final pickup = DateFormat('d MMM yyyy, h:mm a', 'en').parseStrict(value);
+      return PakistanTime.fromPakistanWallClock(pickup).toIso8601String();
+    } on FormatException {
+      return value;
+    }
+  }
 
   Future<void> _submitBooking() async {
     final user = ref.read(authStateProvider).value;
@@ -70,7 +84,7 @@ class _BookSeatDialogState extends ConsumerState<BookSeatDialog> {
         passengerEmail: user.email,
         passengerName: user.name,
         seats: _seats,
-        pickupTime: pickup,
+        pickupTime: _pickupTimeForSubmission(pickup),
         totalFare: _totalFare,
       );
 

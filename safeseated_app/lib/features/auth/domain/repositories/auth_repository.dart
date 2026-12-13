@@ -1,6 +1,7 @@
 import '../models/user.dart';
 import '../models/user_role.dart';
 import '../models/notification_item.dart';
+import '../models/notification_page.dart';
 
 abstract class AuthRepository {
   Future<User?> getCurrentUser();
@@ -66,8 +67,16 @@ abstract class AuthRepository {
     required String emergencyContactName,
     required String emergencyContactPhone,
   });
-  Future<List<NotificationItem>> getNotifications(String userEmail);
-  Future<void> markNotificationsRead(String userEmail);
+  Future<NotificationPage> getNotifications(
+    String userEmail, {
+    int page = 1,
+    int pageSize = 20,
+  });
+  Future<NotificationItem> markNotificationRead(
+    String userEmail,
+    String notificationId,
+  );
+  Future<int> markNotificationsRead(String userEmail);
   Future<void> simulateApproval(String userEmail);
   Future<void> resetDemoData();
 }

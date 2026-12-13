@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "pk.safeseated" "\0"
-            VALUE "FileDescription", "safeseated_app" "\0"
+            VALUE "FileDescription", "SafeSeated" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "safeseated_app" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 pk.safeseated. All rights reserved." "\0"
             VALUE "OriginalFilename", "safeseated_app.exe" "\0"
-            VALUE "ProductName", "safeseated_app" "\0"
+            VALUE "ProductName", "SafeSeated" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

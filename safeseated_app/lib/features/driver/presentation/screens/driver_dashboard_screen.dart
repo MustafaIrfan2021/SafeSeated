@@ -19,8 +19,7 @@ class DriverDashboardScreen extends ConsumerWidget {
     final bookings = ref.watch(driverBookingsProvider(user.email));
     final notifications = ref.watch(notificationsProvider(user.email));
     final requests = ref.watch(openPassengerRideRequestsProvider);
-    final unreadCount =
-        notifications.valueOrNull?.where((item) => !item.isRead).length ?? 0;
+    final unreadCount = notifications.valueOrNull?.unreadCount ?? 0;
     final bookingItems = bookings.valueOrNull ?? const <Booking>[];
     final completed = bookingItems
         .where((booking) => booking.status == BookingStatus.completed)
@@ -97,7 +96,8 @@ class DriverDashboardScreen extends ConsumerWidget {
                     clipBehavior: Clip.none,
                     children: [
                       IconButton(
-                        onPressed: () => context.push(AppRoutes.notifications),
+                        onPressed: () =>
+                            context.push(AppRoutes.driverNotifications),
                         icon: const Icon(
                           Icons.notifications_none_rounded,
                           color: Colors.white,
@@ -108,11 +108,25 @@ class DriverDashboardScreen extends ConsumerWidget {
                           top: 5,
                           right: 7,
                           child: Container(
-                            width: 9,
-                            height: 9,
+                            constraints: const BoxConstraints(
+                              minWidth: 17,
+                              minHeight: 17,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            alignment: Alignment.center,
                             decoration: const BoxDecoration(
                               color: Color(0xFFFF5D73),
-                              shape: BoxShape.circle,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(9),
+                              ),
+                            ),
+                            child: Text(
+                              '$unreadCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -128,7 +142,12 @@ class DriverDashboardScreen extends ConsumerWidget {
                   ref.invalidate(driverRidesProvider(user.email));
                   ref.invalidate(driverBookingsProvider(user.email));
                   ref.invalidate(openPassengerRideRequestsProvider);
-                  await ref.read(driverRidesProvider(user.email).future);
+                  await Future.wait([
+                    ref.read(driverRidesProvider(user.email).future),
+                    ref
+                        .read(notificationsProvider(user.email).notifier)
+                        .refresh(),
+                  ]);
                 },
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -382,16 +401,6 @@ class DriverDashboardScreen extends ConsumerWidget {
                       onPressed: () => context.go(AppRoutes.driverRides),
                       icon: const Icon(Icons.directions_car_outlined),
                       label: const Text('Manage my rides'),
-                    ),
-                    const SizedBox(height: 8),
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(14),
-                        child: Text(
-                          'Demo only: payments, notifications and live trip tracking are not connected.',
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
-                      ),
                     ),
                   ],
                 ),

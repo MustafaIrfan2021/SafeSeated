@@ -94,4 +94,85 @@ void main() {
 
     expect(document.status, 'Pending');
   });
+
+  test(
+    'uploads and reads back all five driver documents with the session',
+    () async {
+      const documentTypes = [
+        'CnicFront',
+        'CnicBack',
+        'DrivingLicence',
+        'VehicleRegistration',
+        'VehiclePhoto',
+      ];
+      final tokenStorage = _MemoryTokenStorage();
+      final persistedDocuments = <Map<String, dynamic>>[];
+      final requests = <String>[];
+      final client = ApiClient(
+        tokenStorage: tokenStorage,
+        baseUrl: 'http://test/api',
+        httpClient: MockClient((request) async {
+          expect(request.headers['Authorization'], 'Bearer test-token');
+          if (request.method == 'POST') {
+            expect(request.url.path, '/api/documents');
+            final body = latin1.decode(request.bodyBytes);
+            final type = RegExp(
+              r'name="documentType"\r\n\r\n([^\r\n]+)',
+            ).firstMatch(body)!.group(1)!;
+            expect(
+              RegExp(r'name="file"; filename="[^"]+"').hasMatch(body),
+              isTrue,
+            );
+            requests.add(type);
+            final document = {
+              'id': '${requests.length}'.padLeft(8, '0'),
+              'documentType': type,
+              'status': 'Pending',
+              'uploadedAt': '2026-12-13T10:00:00Z',
+              'originalFileName': '$type.jpg',
+              'fileUrl': 'http://test/uploads/$type.jpg',
+            };
+            persistedDocuments.add(document);
+            return http.Response(
+              jsonEncode(document),
+              201,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+
+          expect(request.method, 'GET');
+          expect(request.url.path, '/api/documents/me');
+          return http.Response(
+            jsonEncode(persistedDocuments),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      addTearDown(client.close);
+      final service = DocumentService(client);
+
+      for (final type in documentTypes) {
+        final uploaded = await service.upload(
+          documentType: type,
+          fileName: '$type.jpg',
+          bytes: Uint8List.fromList([1, 2, 3]),
+          preserveSessionOnUnauthorized: true,
+        );
+        expect(uploaded.documentType, type);
+        expect(uploaded.status, 'Pending');
+      }
+
+      final savedDocuments = await service.getMyDocuments();
+
+      expect(requests, documentTypes);
+      expect(
+        savedDocuments.map((document) => document.documentType),
+        containsAll(documentTypes),
+      );
+      expect(savedDocuments, hasLength(5));
+      expect(savedDocuments.every((document) => document.isPending), isTrue);
+      expect(tokenStorage.token, 'test-token');
+    },
+  );
 }

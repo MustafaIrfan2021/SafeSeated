@@ -16,7 +16,7 @@ SafeSeated Backend Provides ride-sharing functionality including:
 ## Technology Stack
 
 - **Framework**: ASP.NET Core 10.0 Web API
-- **Database**: SQL Server with Entity Framework Core 8.0
+- **Database**: SQL Server with Entity Framework Core 10.0
 - **Authentication**: JWT Bearer Tokens
 - **ORM**: Entity Framework Core with soft-delete support
 - **API Documentation**: Swagger/OpenAPI
@@ -330,6 +330,36 @@ List only your own complaints:
 GET /api/complaints/me
 Authorization: Bearer {token}
 ```
+
+### Notifications
+
+Notifications are created only after supported backend operations succeed. The authenticated user can read and update only their own notifications. Results are ordered newest first; page size is limited to 100.
+
+```
+GET /api/notifications/me?page=1&pageSize=20&unreadOnly=false
+Authorization: Bearer {token}
+```
+
+The response contains `items`, `page`, `pageSize`, `totalCount`, `totalPages`, and the recipient's `unreadCount`.
+
+```
+PATCH /api/notifications/{id}/read
+PATCH /api/notifications/read-all
+Authorization: Bearer {token}
+```
+
+Marking an already-read notification is idempotent. A notification owned by another user is returned as `404 Not Found`; the read-all endpoint changes only the authenticated user's unread notifications.
+
+### Admin activity log
+
+The activity API is read-only and restricted to the Admin role. It returns newest events first and supports pagination, free-text search, exact event-type filtering, and inclusive UTC date bounds. Page size is limited to 100.
+
+```
+GET /api/admin/activity-events?page=1&pageSize=20&search=booking&eventType=BookingCreated&from=2026-01-01T00:00:00Z&to=2026-12-31T23:59:59Z
+Authorization: Bearer {admin token}
+```
+
+Events are appended when a booking is created, accepted, rejected or cancelled, a ride is cancelled, or an emergency SOS alert is first created. Event keys and recipient-specific notification keys prevent duplicate records on retries. Existing business operations and historical records are not modified.
 
 ## Response Format
 

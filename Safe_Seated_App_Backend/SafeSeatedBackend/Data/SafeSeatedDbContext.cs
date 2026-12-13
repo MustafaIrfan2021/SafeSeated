@@ -24,6 +24,9 @@ public class SafeSeatedDbContext : DbContext
     // Support
     public DbSet<Complaint> Complaints { get; set; }
     public DbSet<EmergencyAlert> EmergencyAlerts { get; set; }
+    public DbSet<UserNotification> UserNotifications { get; set; }
+    public DbSet<ActivityEvent> ActivityEvents { get; set; }
+    public DbSet<LiveTripShare> LiveTripShares { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -128,6 +131,106 @@ public class SafeSeatedDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(alert => alert.RideId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<UserNotification>(entity =>
+        {
+            entity.HasKey(notification => notification.Id);
+            entity.HasIndex(notification => new
+            {
+                notification.RecipientUserId,
+                notification.CreatedAt
+            });
+            entity.HasIndex(notification => new
+            {
+                notification.RecipientUserId,
+                notification.ReadAt
+            });
+            entity.HasIndex(notification => new
+            {
+                notification.RecipientUserId,
+                notification.DeduplicationKey
+            }).IsUnique();
+            entity.Property(notification => notification.EventType).HasMaxLength(80);
+            entity.Property(notification => notification.Title).HasMaxLength(120);
+            entity.Property(notification => notification.Message).HasMaxLength(500);
+            entity.Property(notification => notification.DeduplicationKey).HasMaxLength(200);
+            entity.HasOne(notification => notification.Recipient)
+                .WithMany()
+                .HasForeignKey(notification => notification.RecipientUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Booking>()
+                .WithMany()
+                .HasForeignKey(notification => notification.RelatedBookingId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<Ride>()
+                .WithMany()
+                .HasForeignKey(notification => notification.RelatedRideId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<ActivityEvent>(entity =>
+        {
+            entity.HasKey(activityEvent => activityEvent.Id);
+            entity.HasIndex(activityEvent => activityEvent.EventKey).IsUnique();
+            entity.HasIndex(activityEvent => activityEvent.OccurredAt);
+            entity.HasIndex(activityEvent => new
+            {
+                activityEvent.EventType,
+                activityEvent.OccurredAt
+            });
+            entity.HasIndex(activityEvent => new
+            {
+                activityEvent.ActorRole,
+                activityEvent.OccurredAt
+            });
+            entity.Property(activityEvent => activityEvent.EventKey).HasMaxLength(200);
+            entity.Property(activityEvent => activityEvent.EventType).HasMaxLength(80);
+            entity.Property(activityEvent => activityEvent.ActorName).HasMaxLength(100);
+            entity.Property(activityEvent => activityEvent.ActorRole).HasMaxLength(50);
+            entity.Property(activityEvent => activityEvent.Description).HasMaxLength(500);
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(activityEvent => activityEvent.ActorUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>()
+                .WithMany()
+                .HasForeignKey(activityEvent => activityEvent.RelatedUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Booking>()
+                .WithMany()
+                .HasForeignKey(activityEvent => activityEvent.RelatedBookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Ride>()
+                .WithMany()
+                .HasForeignKey(activityEvent => activityEvent.RelatedRideId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LiveTripShare>(entity =>
+        {
+            entity.HasKey(share => share.Id);
+            entity.HasIndex(share => share.BookingId).IsUnique();
+            entity.HasIndex(share => share.TokenHash).IsUnique();
+            entity.Property(share => share.TokenHash)
+                .HasMaxLength(64)
+                .IsRequired();
+            entity.HasOne(share => share.Booking)
+                .WithMany()
+                .HasForeignKey(share => share.BookingId)
+                .OnDelete(DeleteBehavior.NoAction);
+            entity.ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_LiveTripShares_LatestLatitude",
+                    "[LatestLatitude] IS NULL OR ([LatestLatitude] >= -90 AND [LatestLatitude] <= 90)");
+                table.HasCheckConstraint(
+                    "CK_LiveTripShares_LatestLongitude",
+                    "[LatestLongitude] IS NULL OR ([LatestLongitude] >= -180 AND [LatestLongitude] <= 180)");
+                table.HasCheckConstraint(
+                    "CK_LiveTripShares_LocationCoordinates",
+                    "([LatestLatitude] IS NULL AND [LatestLongitude] IS NULL AND [LocationUpdatedAt] IS NULL) OR ([LatestLatitude] IS NOT NULL AND [LatestLongitude] IS NOT NULL AND [LocationUpdatedAt] IS NOT NULL)");
+            });
         });
 
         // UserDocument configuration

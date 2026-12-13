@@ -51,6 +51,19 @@ void main() {
       appRouterRedirect(driver, AppRoutes.passengerHome),
       AppRoutes.welcome,
     );
+    expect(
+      appRouterRedirect(driver, AppRoutes.notifications),
+      AppRoutes.welcome,
+    );
+    expect(appRouterRedirect(passenger, AppRoutes.notifications), isNull);
+  });
+
+  test('protects the Driver notifications route by role', () {
+    expect(
+      appRouterRedirect(passenger, AppRoutes.driverNotifications),
+      AppRoutes.welcome,
+    );
+    expect(appRouterRedirect(driver, AppRoutes.driverNotifications), isNull);
   });
 
   test('protects verification routes from signed-out users', () {

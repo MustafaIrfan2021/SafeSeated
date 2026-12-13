@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/constants/app_routes.dart';
 import '../../../safety/presentation/screens/sos_dialog.dart';
 import 'driver_dashboard_screen.dart';
 import 'driver_profile_screen.dart';
@@ -38,17 +40,21 @@ class _DriverShellScreenState extends State<DriverShellScreen> {
           const DriverProfileScreen(),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFFC62828),
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.warning_amber_rounded),
-        label: const Text('SOS'),
-        onPressed: () => showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => const SosDialog(),
-        ),
-      ),
+      floatingActionButton: _currentIndex == 2
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                FloatingActionButton.extended(
+                  onPressed: () => context.push(AppRoutes.driverPostRide),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Post ride'),
+                ),
+                const SizedBox(height: 12),
+                _buildSosButton(context),
+              ],
+            )
+          : _buildSosButton(context),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
@@ -94,6 +100,19 @@ class _DriverShellScreenState extends State<DriverShellScreen> {
       ),
     );
   }
+
+  Widget _buildSosButton(BuildContext context) =>
+      FloatingActionButton.extended(
+        backgroundColor: const Color(0xFFC62828),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.warning_amber_rounded),
+        label: const Text('SOS'),
+        onPressed: () => showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const SosDialog(),
+        ),
+      );
 }
 
 class _TabIcon extends StatelessWidget {

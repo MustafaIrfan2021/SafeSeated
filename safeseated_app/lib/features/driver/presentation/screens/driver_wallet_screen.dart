@@ -212,82 +212,122 @@ class _FeeSubmissionDialogState extends State<_FeeSubmissionDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Pay service fee'),
-    content: Form(
-      key: _formKey,
-      child: SingleChildScrollView(
-        child: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _BalanceCard(label: 'Fee due', amount: widget.amountDue),
-              const SizedBox(height: 4),
-              const Text(
-                'This form only records a local demo entry. Do not send money or real receipts.',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-              ),
-              TextFormField(
-                controller: _amount,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Amount (PKR)'),
-                validator: (value) {
-                  final amount = int.tryParse(value ?? '');
-                  return amount == null || amount < 1
-                      ? 'Enter a positive amount'
-                      : null;
-                },
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _method,
-                decoration: const InputDecoration(labelText: 'Payment method'),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'Easypaisa',
-                    child: Text('Easypaisa'),
+  Widget build(BuildContext context) {
+    final dialogWidth = (MediaQuery.sizeOf(context).width - 96)
+        .clamp(0.0, 360.0)
+        .toDouble();
+
+    return AlertDialog(
+      title: const Text('Pay service fee'),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: SizedBox(
+            width: dialogWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BalanceCard(label: 'Fee due', amount: widget.amountDue),
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'This form only records a local demo entry. Do not send money or real receipts.',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
                   ),
-                  DropdownMenuItem(value: 'JazzCash', child: Text('JazzCash')),
-                  DropdownMenuItem(
-                    value: 'Bank transfer',
-                    child: Text('Bank transfer'),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _amount,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Amount (PKR)',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
                   ),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _method = value);
-                },
-              ),
-              TextFormField(
-                controller: _transactionId,
-                decoration: const InputDecoration(labelText: 'Transaction ID'),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Enter a transaction ID'
-                    : null,
-              ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _receiptSelected,
-                title: const Text('Payment receipt (demo placeholder)'),
-                subtitle: const Text('No file is uploaded or stored.'),
-                onChanged: (value) =>
-                    setState(() => _receiptSelected = value ?? false),
-              ),
-            ],
+                  validator: (value) {
+                    final amount = int.tryParse(value ?? '');
+                    return amount == null || amount < 1
+                        ? 'Enter a positive amount'
+                        : null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _method,
+                  decoration: const InputDecoration(
+                    labelText: 'Payment method',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'Easypaisa',
+                      child: Text('Easypaisa'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'JazzCash',
+                      child: Text('JazzCash'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Bank transfer',
+                      child: Text('Bank transfer'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _method = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _transactionId,
+                  decoration: const InputDecoration(
+                    labelText: 'Transaction ID',
+                  ),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Enter a transaction ID'
+                      : null,
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: AppColors.border),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: CheckboxListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    controlAffinity: ListTileControlAffinity.trailing,
+                    value: _receiptSelected,
+                    title: const Text('Payment receipt (demo placeholder)'),
+                    subtitle: const Text('No file is uploaded or stored.'),
+                    onChanged: (value) =>
+                        setState(() => _receiptSelected = value ?? false),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: _submit,
-        child: const Text('Submit payment details'),
-      ),
-    ],
-  );
+      actionsAlignment: MainAxisAlignment.spaceBetween,
+      actionsOverflowAlignment: OverflowBarAlignment.end,
+      actionsOverflowDirection: VerticalDirection.up,
+      actionsOverflowButtonSpacing: 8,
+      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Submit payment details'),
+        ),
+      ],
+    );
+  }
 }
 
 class _PaymentCard extends StatelessWidget {

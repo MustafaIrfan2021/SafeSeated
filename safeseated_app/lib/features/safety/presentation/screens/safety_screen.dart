@@ -179,7 +179,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Send your location to SafeSeated Admin',
+                                'Send your location to Rydly Admin',
                                 style: TextStyle(
                                   color: Color(0xFFFFEBEE),
                                   fontSize: 12,
@@ -227,11 +227,20 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 10),
                             ),
                             onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Live trip sharing is not connected in this demo.',
+                              showDialog<void>(
+                                context: context,
+                                builder: (dialogContext) => AlertDialog(
+                                  title: const Text('Live Trip Sharing'),
+                                  content: const Text(
+                                    'Live location sharing will be available once your ride starts.',
                                   ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(dialogContext),
+                                      child: const Text('OK'),
+                                    ),
+                                  ],
                                 ),
                               );
                             },
@@ -318,6 +327,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                     ),
                     const SizedBox(height: 4),
                     DropdownButtonFormField<int>(
+                      isExpanded: true,
                       initialValue:
                           rides.any((ride) => ride.id == _selectedRideId)
                           ? _selectedRideId
@@ -336,6 +346,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                               child: Text(
                                 '${ride.from} → ${ride.to} · ${ride.driverName}',
                                 style: const TextStyle(fontSize: 13),
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -523,7 +534,7 @@ class _SafetyScreenState extends ConsumerState<SafetyScreen> {
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
                       title: const Text(
-                        'Who can use SafeSeated?',
+                        'Who can use Rydly?',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,

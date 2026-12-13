@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SafeSeatedBackend.Data;
 using SafeSeatedBackend.Models;
+using SafeSeatedBackend.Services;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
@@ -14,10 +15,17 @@ namespace SafeSeatedBackend.Controllers;
 public sealed class RidesController : ControllerBase
 {
     private readonly SafeSeatedDbContext _db;
+    private readonly IPlatformEventsService _platformEvents;
+    private readonly ILiveTripSharingService _liveTripSharing;
 
-    public RidesController(SafeSeatedDbContext db)
+    public RidesController(
+        SafeSeatedDbContext db,
+        IPlatformEventsService platformEvents,
+        ILiveTripSharingService liveTripSharing)
     {
         _db = db;
+        _platformEvents = platformEvents;
+        _liveTripSharing = liveTripSharing;
     }
 
     [HttpPost]
@@ -219,6 +227,37 @@ public sealed class RidesController : ControllerBase
         {
             booking.Status = BookingStatus.Cancelled;
             booking.UpdatedAt = DateTime.UtcNow;
+        }
+        await _liveTripSharing.RevokeForBookingsAsync(
+            ride.Bookings.Select(booking => booking.Id).ToArray(),
+            cancellationToken);
+
+        var eventKey = $"ride:{ride.Id}:cancelled";
+        _platformEvents.AddActivityEvent(new ActivityEvent
+        {
+            EventKey = eventKey,
+            EventType = "RideCancelled",
+            ActorUserId = ride.DriverId,
+            ActorName = ride.Driver.FullName,
+            ActorRole = ride.Driver.Role.ToString(),
+            Description = $"Driver cancelled ride {ride.Id}.",
+            RelatedRideId = ride.Id
+        });
+
+        foreach (var booking in ride.Bookings
+                     .Where(booking => booking.Status == BookingStatus.Cancelled)
+                     .GroupBy(booking => booking.PassengerId)
+                     .Select(group => group.First()))
+        {
+            _platformEvents.AddNotification(new UserNotification
+            {
+                RecipientUserId = booking.PassengerId,
+                EventType = "RideCancelled",
+                Title = "Ride cancelled",
+                Message = $"Your ride from {ride.PickupArea} to {ride.Destination} was cancelled by the driver.",
+                DeduplicationKey = $"{eventKey}:passenger:{booking.PassengerId}",
+                RelatedRideId = ride.Id
+            });
         }
 
         await _db.SaveChangesAsync(cancellationToken);

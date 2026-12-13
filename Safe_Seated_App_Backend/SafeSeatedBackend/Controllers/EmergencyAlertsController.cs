@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SafeSeatedBackend.Data;
 using SafeSeatedBackend.Models;
+using SafeSeatedBackend.Services;
 
 namespace SafeSeatedBackend.Controllers;
 
@@ -14,10 +15,12 @@ namespace SafeSeatedBackend.Controllers;
 public sealed class EmergencyAlertsController : ControllerBase
 {
     private readonly SafeSeatedDbContext _db;
+    private readonly IPlatformEventsService _platformEvents;
 
-    public EmergencyAlertsController(SafeSeatedDbContext db)
+    public EmergencyAlertsController(SafeSeatedDbContext db, IPlatformEventsService platformEvents)
     {
         _db = db;
+        _platformEvents = platformEvents;
     }
 
     /// <summary>Creates an SOS alert for the authenticated passenger or driver.</summary>
@@ -81,6 +84,36 @@ public sealed class EmergencyAlertsController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
         _db.EmergencyAlerts.Add(alert);
+
+        var eventKey = $"sos:{alert.Id}:created";
+        _platformEvents.AddActivityEvent(new ActivityEvent
+        {
+            EventKey = eventKey,
+            EventType = "EmergencySosCreated",
+            ActorUserId = user.Id,
+            ActorName = user.FullName,
+            ActorRole = user.Role.ToString(),
+            Description = "An emergency SOS alert was created.",
+            RelatedUserId = user.Id,
+            RelatedRideId = alert.RideId
+        });
+        var adminIds = await _db.Users
+            .AsNoTracking()
+            .Where(candidate => candidate.Role == UserRole.Admin)
+            .Select(candidate => candidate.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var adminId in adminIds)
+        {
+            _platformEvents.AddNotification(new UserNotification
+            {
+                RecipientUserId = adminId,
+                EventType = "EmergencySosCreated",
+                Title = "Emergency SOS alert",
+                Message = $"A {user.Role} account created an emergency SOS alert.",
+                DeduplicationKey = $"{eventKey}:admin:{adminId}",
+                RelatedRideId = alert.RideId
+            });
+        }
 
         try
         {

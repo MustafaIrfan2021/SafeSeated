@@ -79,7 +79,7 @@ class PendingVerificationScreen extends ConsumerWidget {
                         ),
                         const Divider(height: 16),
                         _VerificationStep(
-                          title: 'Verification by SafeSeated team',
+                          title: 'Verification by Rydly Team',
                           complete: false,
                         ),
                         const Divider(height: 16),
@@ -143,8 +143,20 @@ class PendingVerificationScreen extends ConsumerWidget {
                     text: 'Continue to login',
                     variant: AppButtonVariant.secondary,
                     onPressed: () async {
-                      await ref.read(authStateProvider.notifier).logout();
-                      if (context.mounted) context.go(AppRoutes.login);
+                      try {
+                        await ref.read(authStateProvider.notifier).logout();
+                        if (context.mounted) context.go(AppRoutes.login);
+                      } on Exception {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Could not stop live sharing. Reconnect and try logging out again.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
                     },
                   ),
                 ],

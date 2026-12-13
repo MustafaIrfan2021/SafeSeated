@@ -158,7 +158,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           children: [
                             _buildRoleTab('Passenger', UserRole.passenger),
                             _buildRoleTab('Driver', UserRole.driver),
-                            _buildRoleTab('Admin', UserRole.admin),
                           ],
                         ),
                       ),

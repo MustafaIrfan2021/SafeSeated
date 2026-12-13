@@ -10,4 +10,9 @@ class ApiConfig {
     'API_BASE_URL',
     defaultValue: 'https://safeseatedapp.runasp.net/api',
   );
+
+  static const String publicTrackingBaseUrl = String.fromEnvironment(
+    'PUBLIC_TRACKING_BASE_URL',
+    defaultValue: '',
+  );
 }

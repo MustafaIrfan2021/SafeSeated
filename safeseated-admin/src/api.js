@@ -53,7 +53,8 @@ const notify = () => subs.forEach(f => f());
 const now = () => new Date().toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ||
-  'https://safeseatedapp.runasp.net/api')
+  'https://safeseatedapp.runasp.net/api'
+)
   .replace(/\/+$/, '');
 const TOKEN_KEY = 'safeseated_admin_token';
 const ADMIN_KEY = 'safeseated_admin_user';
@@ -168,6 +169,21 @@ export const api = {
     if (search.trim()) params.set('search', search.trim());
     if (status && status !== 'All') params.set('status', status);
     return request(`/admin/bookings?${params}`);
+  },
+  async adminActivityEvents({
+    page = 1,
+    pageSize = 20,
+    search = '',
+    eventType = '',
+    from = '',
+    to = '',
+  } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (search.trim()) params.set('search', search.trim());
+    if (eventType) params.set('eventType', eventType);
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    return request(`/admin/activity-events?${params}`);
   },
   async emergencyAlerts() {
     return request('/admin/emergency-alerts');

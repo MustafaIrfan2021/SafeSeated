@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using SafeSeatedBackend.Controllers;
 using SafeSeatedBackend.Data;
 using SafeSeatedBackend.Models;
+using SafeSeatedBackend.Services;
 
 namespace SafeSeatedBackend.Tests;
 
@@ -280,7 +281,7 @@ public sealed class EmergencyAlertsTests
 
         public EmergencyAlertsController CreateController(Guid userId, UserRole role = UserRole.Passenger)
         {
-            var controller = new EmergencyAlertsController(Context);
+            var controller = new EmergencyAlertsController(Context, new PlatformEventsService(Context));
             SetCurrentUser(controller, userId, role);
             return controller;
         }

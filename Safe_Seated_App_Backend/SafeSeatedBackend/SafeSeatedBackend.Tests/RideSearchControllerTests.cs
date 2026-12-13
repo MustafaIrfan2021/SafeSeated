@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SafeSeatedBackend.Controllers;
 using SafeSeatedBackend.Data;
 using SafeSeatedBackend.Models;
+using SafeSeatedBackend.Services;
 
 namespace SafeSeatedBackend.Tests;
 
@@ -14,7 +15,10 @@ public sealed class RideSearchControllerTests
     {
         await using var database = await TestDatabase.CreateAsync();
         var (driver, rideDate, rideWithBooking) = await database.SeedRidesAsync();
-        var controller = new RidesController(database.Context);
+        var controller = new RidesController(
+            database.Context,
+            new PlatformEventsService(database.Context),
+            new LiveTripSharingService(database.Context));
 
         var allRidesResult = Assert.IsType<OkObjectResult>(await controller.SearchRides());
         var allPagination = GetProperty(allRidesResult.Value!, "pagination");

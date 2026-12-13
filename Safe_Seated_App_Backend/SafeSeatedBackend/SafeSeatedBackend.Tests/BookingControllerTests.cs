@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using SafeSeatedBackend.Controllers;
 using SafeSeatedBackend.Data;
 using SafeSeatedBackend.Models;
+using SafeSeatedBackend.Services;
 
 namespace SafeSeatedBackend.Tests;
 
@@ -374,7 +375,10 @@ public sealed class BookingControllerTests
 
         public BookingsController CreateController(Guid userId)
         {
-            var controller = new BookingsController(Context)
+            var controller = new BookingsController(
+                Context,
+                new PlatformEventsService(Context),
+                new LiveTripSharingService(Context))
             {
                 ControllerContext = new ControllerContext
                 {
