@@ -46,10 +46,10 @@ export default function App() {
   if (!user) return (
     <div className="lg">
       <section className="lg-art">
-        <div className="lg-brand"><span className="lg-mark"><Icon name="safety" size={22} /></span>SafeSeated</div>
+        <div className="lg-brand"><span className="lg-mark"><Icon name="safety" size={22} /></span>Rydly</div>
         <div>
           <h2>Safer commutes, managed with care.</h2>
-          <p>The operations workspace for SafeSeated, the women-only carpooling service. Verify members, support drivers and keep every ride accountable.</p>
+          <p>The operations workspace for Rydly, the women-only carpooling service. Verify members, support drivers and keep every ride accountable.</p>
           <ul className="lg-feat">
             <li><i><Icon name="check" size={18} /></i>Verify drivers and passengers with document review</li>
             <li><i><Icon name="payments" size={18} /></i>Track rides, service fees and payments</li>
@@ -62,7 +62,7 @@ export default function App() {
             <circle cx="20" cy="96" r="7" fill="#fff" /><circle cx="215" cy="78" r="5" fill="#fff" fillOpacity=".7" />
             <circle cx="420" cy="30" r="9" fill="#fff" /><circle cx="420" cy="30" r="3.5" fill="#5947c3" />
           </svg>
-          <div className="lg-foot">© SafeSeated · Karachi</div>
+          <div className="lg-foot">© Rydly · Karachi</div>
         </div>
       </section>
       <section className="lg-form">
@@ -85,7 +85,7 @@ export default function App() {
   return (
     <div className="shell">
       <aside>
-        <div className="brand"><div><b>SafeSeated</b><small>Admin workspace</small></div></div>
+        <div className="brand"><div><b>Rydly</b><small>Admin workspace</small></div></div>
         <nav>{TABS.map(([k, l, ic]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={ic} />{l}</button>)}</nav>
         <div className="me"><span className="av">A</span><div><b>Admin</b><small>Operations</small></div>
           <button className="out" onClick={() => { api.logout(); setUser(null); }} aria-label="Sign out" title="Sign out"><Icon name="logout" /></button></div>
